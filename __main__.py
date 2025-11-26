@@ -18,11 +18,15 @@ async def app_lifespan(server: FastMCP) -> AsyncIterator[dict]:
     """Manage the lifecycle of the Freqtrade REST client."""
     client = FtRestClient(FREQTRADE_API_URL, USERNAME, PASSWORD)
     try:
-        # Test API connectivity
-        if client.ping():
-            server.info("Connected to Freqtrade API")
+        # Test API connectivity - skip in test mode
+        test_mode = os.getenv("MCP_TEST_MODE", "false").lower() == "true"
+        if not test_mode:
+            if client.ping():
+                server.info("Connected to Freqtrade API")
+            else:
+                raise Exception("Failed to connect to Freqtrade API")
         else:
-            raise Exception("Failed to connect to Freqtrade API")
+            server.info("Running in test mode - skipping API connection")
         yield {"client": client}
     finally:
         server.info("Freqtrade API client closed")
@@ -311,6 +315,10 @@ def trading_strategy(ctx: Context) -> str:
     """Generate a prompt for suggesting a trading strategy."""
     return "Based on the current bot status, profit, and market conditions, suggest a trading strategy."
 
+# Main function for entry point
+def main():
+    mcp.run()
+
 # Run the server
 if __name__ == "__main__":
-    mcp.run()
+    main()
